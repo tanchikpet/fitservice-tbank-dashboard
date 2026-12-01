@@ -6,6 +6,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>ФИТ Сервис × ТБанк · Аналитика онлайн-записи</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script defer src="vendor/xlsx.mini.min.js"></script>
+<script defer src="analytics-export.js"></script>
 <style>
 :root{--bg:#EFF4F7;--surf:#FFFFFF;--surf2:#FBFCFD;--acc:#FE5000;--blue:#0762C8;--green:#0762C8;--yellow:#586066;--text:#000000;--muted:#90979C;--brd:#CBD2D7;}
 *{box-sizing:border-box;margin:0;padding:0;}
@@ -445,6 +447,18 @@ body.dark .lock-partner{color:#9AA4B0}
   .hdr-inner>button:first-of-type{margin-left:auto!important}
 }
 
+#analyticsExport[hidden]{display:none}
+#analyticsExport{position:relative;color:var(--text)}
+#analyticsExport summary{list-style:none;cursor:pointer;white-space:nowrap;padding:6px 9px;border:1px solid var(--brd);border-radius:6px;font-size:12px;font-weight:600}
+#analyticsExport summary::-webkit-details-marker{display:none}
+#analyticsExport .export-menu{position:absolute;right:0;top:calc(100% + 6px);min-width:205px;padding:6px;background:var(--surf);border:1px solid var(--brd);border-radius:8px;box-shadow:0 4px 16px #0002;z-index:2}
+#analyticsExport button{display:block;width:100%;padding:9px 7px;border:0;border-radius:5px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+#analyticsExport button:hover,#analyticsExport button:focus-visible{background:var(--surf2);outline:1px solid var(--brd)}
+#analyticsExport button:disabled{opacity:.5;cursor:default}
+#exportStatus{display:block;padding:0 7px;font-size:12px}
+#exportStatus:empty{display:none}
+@media(max-width:365px){#analyticsExport summary{white-space:normal}}
+
 /* ===== Списки с поиском ===== */
 .cbx-native{display:none!important}
 .cbx{position:relative;display:inline-block;min-width:200px;max-width:100%}
@@ -503,6 +517,14 @@ body.dark .msc-d input{background:#1D232C;border-color:#2A323D;color:#E6EAF0;col
   <span class="brand-x">×</span>
   <span class="brand-partner"><span class="brand-cap">Онлайн-запись через</span><img class="tb-l" src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iaXNvLTg4NTktMSI/Pgo8IS0tIEdlbmVyYXRvcjogQWRvYmUgSWxsdXN0cmF0b3IgMjkuMS4wLCBTVkcgRXhwb3J0IFBsdWctSW4gLiBTVkcgVmVyc2lvbjogOS4wMyBCdWlsZCA1NTU4NykgIC0tPgo8c3ZnIHZlcnNpb249IjEuMSIgaWQ9IkxheWVyXzEiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgeG1sbnM6eGxpbms9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkveGxpbmsiIHg9IjBweCIgeT0iMHB4IgoJIHZpZXdCb3g9IjAgMCA0OTkuOTk5OTY5NSAxOTYuMjY4MTI3NCIgc3R5bGU9ImVuYWJsZS1iYWNrZ3JvdW5kOm5ldyAwIDAgNDk5Ljk5OTk2OTUgMTk2LjI2ODEyNzQ7IiB4bWw6c3BhY2U9InByZXNlcnZlIj4KPGc+Cgk8cGF0aCBzdHlsZT0iZmlsbDojRkZERDJEOyIgZD0iTTQ3Ny45OTAyOTU0LDE5Ni4yNjgxMjc0SDIyLjAwOTY3NDFDOS44NTQwNjY4LDE5Ni4yNjgxMjc0LDAsMTg2LjQxNDA2MjUsMCwxNzQuMjU4NDUzNFYyMi4wMDk2NzQxCgkJQzAsOS44NTQwNjY4LDkuODU0MDY2OCwwLDIyLjAwOTY3NDEsMGg0NTUuOTgwNjIxM2MxMi4xNTU2MDkxLDAsMjIuMDA5Njc0MSw5Ljg1NDA2NjgsMjIuMDA5Njc0MSwyMi4wMDk2NzQxdjE1Mi4yNDg3NzkzCgkJQzQ5OS45OTk5Njk1LDE4Ni40MTQwNjI1LDQ5MC4xNDU5MDQ1LDE5Ni4yNjgxMjc0LDQ3Ny45OTAyOTU0LDE5Ni4yNjgxMjc0eiIvPgoJPGc+CgkJPGc+CgkJCTxwYXRoIHN0eWxlPSJmaWxsOiNGRkZGRkY7IiBkPSJNNjYuMDg2MjY1Niw0Ny42OTEyMDc5aDExMC4wNTcxOTc2djU1LjM1MDc0NjIKCQkJCWMwLDE0LjE4OTQ5ODktNy41Njk2ODY5LDI3LjMwMTUyMTMtMTkuODU3NDUyNCwzNC4zOTcwMTA4bC0zNS4xNzExMTk3LDIwLjMwOTMxMDlsLTM1LjE3MTA1ODctMjAuMzA5MzEwOQoJCQkJYy0xMi4yODgwMTczLTcuMDk1NDg5NS0xOS44NTc1NjY4LTIwLjIwNzUxMTktMTkuODU3NTY2OC0zNC4zOTcwMTA4VjQ3LjY5MTIwNzl6Ii8+CgkJCTxwYXRoIHN0eWxlPSJmaWxsLXJ1bGU6ZXZlbm9kZDtjbGlwLXJ1bGU6ZXZlbm9kZDtmaWxsOiMzMzMzMzM7IiBkPSJNOTYuMjkwODg1OSw3Ni44MjM2ODQ3djE3LjIxNTI0ODEKCQkJCWMyLjM1NDExODMtMi42NTgzNDgxLDYuNjM0MzAwMi00LjQ1NzUxOTUsMTEuNTI4MTUyNS00LjQ1NzUxOTVoNS4zMTgyMzczdjIwLjAxMjUzNTEKCQkJCWMwLDUuMzI0MjY0NS0xLjQ0NjYxNzEsOS45ODQ1MzUyLTMuNTkzMDMyOCwxMi41NDc4ODk3aDIzLjEzMzIxNjljLTIuMTQxOTIyLTIuNTY1OTU2MS0zLjU4NTIzNTYtNy4yMjAzMTQtMy41ODUyMzU2LTEyLjUzNzcyNzQKCQkJCVY4OS41ODE0MTMzaDUuMzE4NDgxNGM0Ljg5Mzg0NDYsMCw5LjE3MzkwNDQsMS43OTkxNzE0LDExLjUyODEzNzIsNC40NTc1MTk1Vjc2LjgyMzY4NDdIOTYuMjkwODg1OXoiLz4KCQk8L2c+CgkJPGc+CgkJCTxnPgoJCQkJPHBhdGggc3R5bGU9ImZpbGw6IzMzMzMzMzsiIGQ9Ik0yMDIuMDkyNjgxOSwxMjIuMTM5NTM0Vjc2LjgyNjI3ODdoNDYuMDI1ODMzMXYxMC4zNTY0MzAxaC0zMi4zMDE0MjIxdjYuNDc0NzA4NmgxNS45ODg4OTE2CgkJCQkJYzExLjMyODMwODEsMCwxOS43NDM4ODEyLDIuNTg5MTAzNywxOS43NDM4ODEyLDE0LjI0MDA4MThjMCwxMS42NTI5MjM2LTguNDE1NTczMSwxNC4yNDIwMzQ5LTE5Ljc0Mzg4MTIsMTQuMjQyMDM0OQoJCQkJCUgyMDIuMDkyNjgxOXogTTIxNS44MTcwOTI5LDEwNC4wMTM4Mzk3djcuNzY3MzE4N2gxNi4wNTMyMzc5YzQuNjYxNTYwMSwwLDUuNzYxMTM4OS0wLjkwNDYyNDksNS43NjExMzg5LTMuODgzNjU5NAoJCQkJCWMwLTIuOTc3MDgxMy0xLjA5OTU3ODktMy44ODM2NTk0LTUuNzYxMTM4OS0zLjg4MzY1OTRIMjE1LjgxNzA5Mjl6Ii8+CgkJCQk8cGF0aCBzdHlsZT0iZmlsbDojMzMzMzMzOyIgZD0iTTMyNy41Mjc5ODQ2LDEwNS4zMDgzOTU0djE2LjgzMTEzODZoLTEzLjcyNDM5NThWNzYuODI2Mjc4N2gxMy43MjQzOTU4djE2LjUwNzQ5OTdoMjIuNDYxNjY5OQoJCQkJCVY3Ni44MjYyNzg3aDEzLjcyNDM5NTh2NDUuMzEzMjU1M2gtMTMuNzI0Mzk1OHYtMTYuODMxMTM4NkgzMjcuNTI3OTg0NnoiLz4KCQkJCTxwYXRoIHN0eWxlPSJmaWxsOiMzMzMzMzM7IiBkPSJNMzg1LjgyNjMyNDUsMTA1LjA0OTA5NTJ2MTcuMDkwNDM4OGgtMTMuNzI0NDI2M1Y3Ni44MjYyNzg3aDEzLjcyNDQyNjNWOTMuNzIxNzU2aDguMjIwNTgxMQoJCQkJCWwxNC4zMDYzNjYtMTYuODk1NDc3M2gxNS41MzU2MTRsLTE3LjkzMDcyNTEsMjEuMTY3MTE0M3YwLjg0MjIzOTRsMTguODM3MzEwOCwyMy4zMDM5MDE3aC0xNy4wMjUxMTZsLTEzLjc4Nzc4MDgtMTcuMDkwNDM4OAoJCQkJCUgzODUuODI2MzI0NXoiLz4KCQkJPC9nPgoJCQk8Zz4KCQkJCTxwYXRoIHN0eWxlPSJmaWxsOiMzMzMzMzM7IiBkPSJNMjkxLjk1NzIxNDQsMTE1LjQ3MTgwMThoLTIxLjQyNzM2ODJsLTIuMzk1MTExMSw2LjY2NzczMjJoLTE0LjM3MDcxMjNsMTcuOTMxNjg2NC00NS4zMTMyNTUzCgkJCQkJaDE5LjgwODIyNzVsMTcuODY2Mzk0LDQ1LjMxMzI1NTNIMjk0LjM1MjM1NkwyOTEuOTU3MjE0NCwxMTUuNDcxODAxOHogTTI4OC4yNjc1NDc2LDEwNS4xMTUzNzkzbC02LjM0NDA4NTctMTcuODY2Mzg2NAoJCQkJCWgtMS4xNjU4NjNsLTYuNDcyNzc4MywxNy44NjYzODY0SDI4OC4yNjc1NDc2eiIvPgoJCQk8L2c+CgkJPC9nPgoJPC9nPgo8L2c+Cjwvc3ZnPgo=" alt="Т-Банк"><img class="tb-d" src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iaXNvLTg4NTktMSI/Pgo8IS0tIEdlbmVyYXRvcjogQWRvYmUgSWxsdXN0cmF0b3IgMjkuMS4wLCBTVkcgRXhwb3J0IFBsdWctSW4gLiBTVkcgVmVyc2lvbjogOS4wMyBCdWlsZCA1NTU4NykgIC0tPgo8c3ZnIHZlcnNpb249IjEuMSIgaWQ9IkxheWVyXzEiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIgeG1sbnM6eGxpbms9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkveGxpbmsiIHg9IjBweCIgeT0iMHB4IgoJIHZpZXdCb3g9IjAgMCA0OTkuOTk5OTY5NSAxOTYuMjY4MTI3NCIgc3R5bGU9ImVuYWJsZS1iYWNrZ3JvdW5kOm5ldyAwIDAgNDk5Ljk5OTk2OTUgMTk2LjI2ODEyNzQ7IiB4bWw6c3BhY2U9InByZXNlcnZlIj4KPGc+Cgk8cGF0aCBzdHlsZT0iZmlsbDojMzMzMzMzOyIgZD0iTTQ3Ny45OTAyOTU0LDE5Ni4yNjgxMjc0SDIyLjAwOTY3NDFDOS44NTQwNjY4LDE5Ni4yNjgxMjc0LDAsMTg2LjQxNDA2MjUsMCwxNzQuMjU4NDUzNFYyMi4wMDk2NzQxCgkJQzAsOS44NTQwNjY4LDkuODU0MDY2OCwwLDIyLjAwOTY3NDEsMGg0NTUuOTgwNjIxM2MxMi4xNTU2MDkxLDAsMjIuMDA5Njc0MSw5Ljg1NDA2NjgsMjIuMDA5Njc0MSwyMi4wMDk2NzQxdjE1Mi4yNDg3NzkzCgkJQzQ5OS45OTk5Njk1LDE4Ni40MTQwNjI1LDQ5MC4xNDU5MDQ1LDE5Ni4yNjgxMjc0LDQ3Ny45OTAyOTU0LDE5Ni4yNjgxMjc0eiIvPgoJPGc+CgkJPGc+CgkJCTxwYXRoIHN0eWxlPSJmaWxsOiNGRkREMkQ7IiBkPSJNNjYuMDg2MjY1Niw0Ny42OTEyMDc5aDExMC4wNTcxOTc2djU1LjM1MDc0NjIKCQkJCWMwLDE0LjE4OTQ5ODktNy41Njk2ODY5LDI3LjMwMTUyMTMtMTkuODU3NDUyNCwzNC4zOTcwMTA4bC0zNS4xNzExMTk3LDIwLjMwOTMxMDlsLTM1LjE3MTA1ODctMjAuMzA5MzEwOQoJCQkJYy0xMi4yODgwMTczLTcuMDk1NDg5NS0xOS44NTc1NjY4LTIwLjIwNzUxMTktMTkuODU3NTY2OC0zNC4zOTcwMTA4VjQ3LjY5MTIwNzl6Ii8+CgkJCTxwYXRoIHN0eWxlPSJmaWxsLXJ1bGU6ZXZlbm9kZDtjbGlwLXJ1bGU6ZXZlbm9kZDtmaWxsOiMzMzMzMzM7IiBkPSJNOTYuMjkwODg1OSw3Ni44MjM2ODQ3djE3LjIxNTI0ODEKCQkJCWMyLjM1NDExODMtMi42NTgzNDgxLDYuNjM0MzAwMi00LjQ1NzUxOTUsMTEuNTI4MTUyNS00LjQ1NzUxOTVoNS4zMTgyMzczdjIwLjAxMjUzNTEKCQkJCWMwLDUuMzI0MjY0NS0xLjQ0NjYxNzEsOS45ODQ1MzUyLTMuNTkzMDMyOCwxMi41NDc4ODk3aDIzLjEzMzIxNjljLTIuMTQxOTIyLTIuNTY1OTU2MS0zLjU4NTIzNTYtNy4yMjAzMTQtMy41ODUyMzU2LTEyLjUzNzcyNzQKCQkJCVY4OS41ODE0MTMzaDUuMzE4NDgxNGM0Ljg5Mzg0NDYsMCw5LjE3MzkwNDQsMS43OTkxNzE0LDExLjUyODEzNzIsNC40NTc1MTk1Vjc2LjgyMzY4NDdIOTYuMjkwODg1OXoiLz4KCQk8L2c+CgkJPGc+CgkJCTxnPgoJCQkJPHBhdGggc3R5bGU9ImZpbGw6I0ZGRkZGRjsiIGQ9Ik0yMDIuMDkyNjgxOSwxMjIuMTM5NTM0Vjc2LjgyNjI3ODdoNDYuMDI1ODMzMXYxMC4zNTY0MzAxaC0zMi4zMDE0MjIxdjYuNDc0NzA4NmgxNS45ODg4OTE2CgkJCQkJYzExLjMyODMwODEsMCwxOS43NDM4ODEyLDIuNTg5MTAzNywxOS43NDM4ODEyLDE0LjI0MDA4MThjMCwxMS42NTI5MjM2LTguNDE1NTczMSwxNC4yNDIwMzQ5LTE5Ljc0Mzg4MTIsMTQuMjQyMDM0OQoJCQkJCUgyMDIuMDkyNjgxOXogTTIxNS44MTcwOTI5LDEwNC4wMTM4Mzk3djcuNzY3MzE4N2gxNi4wNTMyMzc5YzQuNjYxNTYwMSwwLDUuNzYxMTM4OS0wLjkwNDYyNDksNS43NjExMzg5LTMuODgzNjU5NAoJCQkJCWMwLTIuOTc3MDgxMy0xLjA5OTU3ODktMy44ODM2NTk0LTUuNzYxMTM4OS0zLjg4MzY1OTRIMjE1LjgxNzA5Mjl6Ii8+CgkJCQk8cGF0aCBzdHlsZT0iZmlsbDojRkZGRkZGOyIgZD0iTTMyNy41Mjc5ODQ2LDEwNS4zMDgzOTU0djE2LjgzMTEzODZoLTEzLjcyNDM5NThWNzYuODI2Mjc4N2gxMy43MjQzOTU4djE2LjUwNzQ5OTdoMjIuNDYxNjY5OQoJCQkJCVY3Ni44MjYyNzg3aDEzLjcyNDM5NTh2NDUuMzEzMjU1M2gtMTMuNzI0Mzk1OHYtMTYuODMxMTM4NkgzMjcuNTI3OTg0NnoiLz4KCQkJCTxwYXRoIHN0eWxlPSJmaWxsOiNGRkZGRkY7IiBkPSJNMzg1LjgyNjMyNDUsMTA1LjA0OTA5NTJ2MTcuMDkwNDM4OGgtMTMuNzI0NDI2M1Y3Ni44MjYyNzg3aDEzLjcyNDQyNjNWOTMuNzIxNzU2aDguMjIwNTgxMQoJCQkJCWwxNC4zMDYzNjYtMTYuODk1NDc3M2gxNS41MzU2MTRsLTE3LjkzMDcyNTEsMjEuMTY3MTE0M3YwLjg0MjIzOTRsMTguODM3MzEwOCwyMy4zMDM5MDE3aC0xNy4wMjUxMTZsLTEzLjc4Nzc4MDgtMTcuMDkwNDM4OAoJCQkJCUgzODUuODI2MzI0NXoiLz4KCQkJPC9nPgoJCQk8Zz4KCQkJCTxwYXRoIHN0eWxlPSJmaWxsOiNGRkZGRkY7IiBkPSJNMjkxLjk1NzIxNDQsMTE1LjQ3MTgwMThoLTIxLjQyNzM2ODJsLTIuMzk1MTExMSw2LjY2NzczMjJoLTE0LjM3MDcxMjNsMTcuOTMxNjg2NC00NS4zMTMyNTUzCgkJCQkJaDE5LjgwODIyNzVsMTcuODY2Mzk0LDQ1LjMxMzI1NTNIMjk0LjM1MjM1NkwyOTEuOTU3MjE0NCwxMTUuNDcxODAxOHogTTI4OC4yNjc1NDc2LDEwNS4xMTUzNzkzbC02LjM0NDA4NTctMTcuODY2Mzg2NAoJCQkJCWgtMS4xNjU4NjNsLTYuNDcyNzc4MywxNy44NjYzODY0SDI4OC4yNjc1NDc2eiIvPgoJCQk8L2c+CgkJPC9nPgoJPC9nPgo8L2c+Cjwvc3ZnPgo=" alt="Т-Банк"></span>
   <span id="lastUpdated" style="font-size:11px;color:#9FA5AB;margin-left:auto;margin-right:8px;"></span>
+  <details id="analyticsExport" hidden>
+    <summary>Экспорт аналитики</summary>
+    <div class="export-menu">
+      <button type="button" id="exportAll">За весь доступный период</button>
+      <button type="button" id="exportSelected">За выбранный период</button>
+      <span id="exportStatus" role="status"></span>
+    </div>
+  </details>
   <button onclick="logout()" title="Выйти (забыть пароль на этом устройстве)" style="margin-left:auto;background:none;border:1px solid var(--brd);border-radius:6px;padding:6px 10px;cursor:pointer;font-size:14px;color:var(--muted);">🔒</button>
   <button onclick="toggleTheme()" id="themeBtn" style="background:none;border:1px solid var(--brd);border-radius:6px;padding:6px 12px;cursor:pointer;font-size:15px;color:var(--muted);" title="Переключить тему">🌙</button>
 </div></div>
@@ -1045,6 +1067,7 @@ async function unlock(pw, remember) {
   catch (e) { const b = document.getElementById('loadBanner'); b.style.display = ''; b.className = 'load-banner err'; b.textContent = '⚠️ Ошибка в данных: ' + e.message; console.error(e); return true; }
   const lu = document.getElementById('lastUpdated'); if (lu && data.updated) lu.textContent = 'Обновлено: ' + data.updated.split('-').reverse().join('.');
   if (!STARTED) { STARTED = true; init(); msInit(); }
+  if (typeof AnalyticsExport !== 'undefined') AnalyticsExport.enable(data);
   return true;
 }
 async function unlockSubmit() {
@@ -1466,12 +1489,11 @@ let clLimit = 100, stSort = { k: 'events', d: -1 }, cSort = { k: 'events', d: -1
 const fmtN = v => Math.round(v || 0).toLocaleString('ru');
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-function clPeriods() {
-  const ps = curPeriod === 'all' ? MONTHLY.map(m => m.period) : [curPeriod];
+function clPeriods(ps = msPeriods()) {
   return ps.filter(p => DETAIL[p] && DETAIL[p].ev && DETAIL[p].ev.length);
 }
-function buildCL() {
-  const periods = clPeriods(), stations = {}, clients = {}, days = {};
+function buildCL(scope) {
+  const periods = clPeriods(scope), stations = {}, clients = {}, days = {};
   periods.forEach(p => {
     const det = DETAIL[p];
     det.ev.forEach(([d, s, c, isNew, zn, rev]) => {
